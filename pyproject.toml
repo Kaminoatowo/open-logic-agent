@@ -3,7 +3,7 @@ name = "open-logic-agent"
 version = "0.1.0"
 description = "CLI RAG agent grounded in The Open Logic Project textbook"
 requires-python = ">=3.11"
-dependencies = ["anthropic>=0.40"]
+dependencies = ["anthropic>=0.40", "openai>=1.40"]
 
 [project.optional-dependencies]
 pretty = ["rich>=13"]

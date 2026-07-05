@@ -1,7 +1,7 @@
-"""Agent-facing tool schemas (Anthropic format) and their dispatch."""
+"""Agent-facing tool definitions (provider-neutral) and their dispatch."""
 from . import memory, retrieval
 
-TOOLS = [
+_TOOLS = [
     {
         "name": "search_openlogic",
         "description": (
@@ -10,7 +10,7 @@ TOOLS = [
             "definition, theorem, or proof lives before you answer. Reformulate "
             "with synonyms if the first query misses."
         ),
-        "input_schema": {
+        "schema": {
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "Keywords or phrase."},
@@ -27,7 +27,7 @@ TOOLS = [
             "after search to get the complete definition or proof. Set raw=true "
             "for the original LaTeX."
         ),
-        "input_schema": {
+        "schema": {
             "type": "object",
             "properties": {
                 "ref": {"type": "string", "description": "id, label, section, or path."},
@@ -42,7 +42,7 @@ TOOLS = [
             "Append a note to your working memory for this session (the goal, "
             "sub-goals, discovered lemmas, intermediate proof steps)."
         ),
-        "input_schema": {
+        "schema": {
             "type": "object",
             "properties": {"note": {"type": "string"}},
             "required": ["note"],
@@ -51,14 +51,34 @@ TOOLS = [
     {
         "name": "memory_read",
         "description": "Read back all working-memory notes for this session.",
-        "input_schema": {"type": "object", "properties": {}},
+        "schema": {"type": "object", "properties": {}},
     },
     {
         "name": "memory_clear",
         "description": "Clear the working memory for this session.",
-        "input_schema": {"type": "object", "properties": {}},
+        "schema": {"type": "object", "properties": {}},
     },
 ]
+
+
+def tools_for(provider: str) -> list[dict]:
+    """Render the neutral tool defs in the provider's expected schema shape."""
+    if provider == "anthropic":
+        return [
+            {"name": t["name"], "description": t["description"], "input_schema": t["schema"]}
+            for t in _TOOLS
+        ]
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t["name"],
+                "description": t["description"],
+                "parameters": t["schema"],
+            },
+        }
+        for t in _TOOLS
+    ]
 
 
 def dispatch(name: str, tin: dict, session: str) -> str:

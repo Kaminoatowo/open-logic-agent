@@ -10,14 +10,17 @@ CLI now; web UI later. See `README.md` for the user-facing view.
 
 ## Architecture (where things live)
 - `src/ola/cli.py` — argparse entrypoint: `setup | ask | chat | search | reindex`.
-- `src/ola/config.py` — env + paths + model id + effort/max_tokens.
+- `src/ola/config.py` — env + paths + model id + **provider selection** + keys.
 - `src/ola/corpus/` — `clone.py` (git), `latex.py` (LaTeX→text), `parse.py`
   (`.tex`→`SectionRecord`), `index.py` (build FTS5 `data/index.db`).
 - `src/ola/retrieval.py` — `search(query, k)` (BM25) + `get_section(ref)`.
 - `src/ola/memory.py` — session scratchpad `data/sessions/<id>.md`.
-- `src/ola/tools.py` — Anthropic tool schemas + dispatch.
+- `src/ola/tools.py` — neutral tool defs; `tools_for(provider)` renders the
+  Anthropic (`input_schema`) or OpenAI (`function.parameters`) shape; `dispatch`.
 - `src/ola/prompts.py` — system prompt (grounding + CoT + citation rules).
-- `src/ola/agent.py` — streamed tool-use loop with adaptive thinking.
+- `src/ola/agent.py` — thin dispatcher → `backends[config.PROVIDER].run(...)`.
+- `src/ola/backends/` — `anthropic_backend.py` (streamed, adaptive thinking),
+  `openai_backend.py` (chat.completions tool loop, non-streaming).
 - `data/` — gitignored: cloned corpus, index.db, sessions.
 
 ## OpenLogic corpus conventions (needed for parsing)
@@ -29,8 +32,24 @@ CLI now; web UI later. See `README.md` for the user-facing view.
   `\tagitem{tag}{body}{}`, `\tagblock{...}`. Keep `$...$` math verbatim.
 - Files without `\olsection` (container/index files) are skipped by the parser.
 
+## Providers
+- Provider is chosen in `config.py`: `provider_for(model)` (`claude-*` → anthropic,
+  else openai), overridable via `OLA_PROVIDER`. `require_key(provider)` fetches the
+  right env key. Selecting OpenAI without a model defaults `MODEL` to `gpt-4o`.
+- A session's history is provider-native — keep one provider per session.
+- Tools are defined once (neutral `_TOOLS`) and shaped per provider by
+  `tools.tools_for`. `dispatch()` is provider-agnostic (takes a JSON args dict).
+
+### OpenAI backend (`backends/openai_backend.py`)
+- `chat.completions` loop: system prompt is `messages[0]`; tool calls arrive as
+  `msg.tool_calls`; results go back as `{"role": "tool", "tool_call_id", ...}`.
+- `reasoning_effort` (from `OLA_EFFORT`) is sent **only** for reasoning models
+  (`is_reasoning_model`: `o1|o3|o4|gpt-5`); `gpt-4o` gets none. Non-streaming for
+  now (ponytail ceiling noted in the file).
+
 ## Anthropic API notes (verified against the `claude-api` skill)
-- **Before changing `agent.py`/`prompts.py`, re-read the `claude-api` skill.**
+- **Before changing `backends/anthropic_backend.py`/`prompts.py`, re-read the
+  `claude-api` skill.**
 - Model `claude-opus-4-8`. **Extended thinking is adaptive**:
   `thinking={"type": "adaptive"}`. Do **NOT** use `budget_tokens` — it returns a
   400 on Opus 4.8/4.7 and Fable 5. Depth is set by

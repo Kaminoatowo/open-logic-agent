@@ -31,14 +31,43 @@ def _load_dotenv(path: Path) -> None:
 
 _load_dotenv(ROOT / ".env")
 
-MODEL = os.environ.get("OLA_MODEL", "claude-opus-4-8")
-# Opus 4.8 uses adaptive thinking; depth is controlled by effort, not a token budget.
+_CLAUDE_DEFAULT = "claude-opus-4-8"
+_OPENAI_DEFAULT = "gpt-4o"
+
+# Depth control: Anthropic effort, or OpenAI reasoning_effort (reasoning models only).
 EFFORT = os.environ.get("OLA_EFFORT", "high")  # low | medium | high | xhigh | max
 MAX_TOKENS = int(os.environ.get("OLA_MAX_TOKENS", "16000"))
 
 
-def api_key() -> str:
-    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+def provider_for(model: str) -> str:
+    """Which backend serves this model id."""
+    return "anthropic" if model.startswith("claude") else "openai"
+
+
+# Resolve model + provider. Provider is inferred from the model id unless
+# OLA_PROVIDER overrides it; selecting OpenAI without a model gets a sane default.
+MODEL = os.environ.get("OLA_MODEL", _CLAUDE_DEFAULT)
+PROVIDER = os.environ.get("OLA_PROVIDER", "").strip().lower() or provider_for(MODEL)
+if PROVIDER == "openai" and MODEL == _CLAUDE_DEFAULT:
+    MODEL = _OPENAI_DEFAULT
+
+
+def is_reasoning_model(model: str) -> bool:
+    """OpenAI reasoning models accept reasoning_effort; plain chat models don't."""
+    return model.startswith(("o1", "o3", "o4", "gpt-5"))
+
+
+def openai_effort() -> str:
+    """Map OLA_EFFORT onto OpenAI-valid reasoning_effort values."""
+    return EFFORT if EFFORT in ("low", "medium", "high") else "high"
+
+
+_KEY_VARS = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}
+
+
+def require_key(provider: str) -> str:
+    var = _KEY_VARS[provider]
+    key = os.environ.get(var, "").strip()
     if not key:
-        raise RuntimeError("ANTHROPIC_API_KEY not set — add it to .env")
+        raise RuntimeError(f"{var} not set — add it to .env")
     return key

@@ -27,7 +27,7 @@ multi-step problem to completion.
 ## Requirements
 - Python 3.11+
 - `git` on PATH
-- An Anthropic API key
+- An API key for your provider: **Anthropic** (Claude, default) or **OpenAI**
 
 ## Install
 ```bash
@@ -68,12 +68,30 @@ ola search "compactness theorem"
    `memory_append/read/clear`. The system prompt requires it to consult the
    corpus before answering and to cite what it uses.
 
+## Providers (Anthropic or OpenAI)
+The provider is inferred from `OLA_MODEL`: `claude-*` → Anthropic, anything else →
+OpenAI. Set the key for whichever one you use.
+
+```bash
+# Anthropic (default): streamed, adaptive thinking
+OLA_MODEL=claude-opus-4-8   ANTHROPIC_API_KEY=...
+
+# OpenAI: gpt-4o (chain-of-thought via prompt), or a reasoning model
+OLA_MODEL=gpt-4o            OPENAI_API_KEY=...
+OLA_MODEL=o4-mini           OPENAI_API_KEY=...   # reasoning_effort from OLA_EFFORT
+```
+`OLA_PROVIDER=anthropic|openai` overrides the inference if you ever need it. The
+OpenAI path is currently non-streaming (the whole answer prints at once); the
+Anthropic path streams live.
+
 ## Configuration (`.env`)
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `ANTHROPIC_API_KEY` | — | required |
-| `OLA_MODEL` | `claude-opus-4-8` | model id |
-| `OLA_EFFORT` | `high` | thinking depth: `low`\|`medium`\|`high`\|`xhigh`\|`max` |
+| `ANTHROPIC_API_KEY` | — | required for Claude models |
+| `OPENAI_API_KEY` | — | required for OpenAI models |
+| `OLA_MODEL` | `claude-opus-4-8` | model id (also selects the provider) |
+| `OLA_PROVIDER` | *(inferred)* | force `anthropic` or `openai` |
+| `OLA_EFFORT` | `high` | reasoning depth: `low`\|`medium`\|`high`\|`xhigh`\|`max` |
 | `OLA_MAX_TOKENS` | `16000` | max output tokens per turn |
 
 ## Attribution
